@@ -6,6 +6,7 @@ interface Env {
     db: D1Database;
     SLUMBER_USER: string;
     SLUMBER_PASSWORD: string;
+    SLUMBER_ENDPOINTS: string;
 };
 
 type User = {
@@ -70,7 +71,7 @@ const OAUTH_BASE = new OAuth({
 export default {
     async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext) {
         console.log("Schedule");
-        await updateAppData(env.db);
+        await updateAppData(env.db, env.SLUMBER_ENDPOINTS);
     },
 
     async fetch(request: Request, env: Env) {
@@ -125,14 +126,35 @@ function authenticate(request: Request, env: Env): boolean {
 }
 
 
-async function updateAppData(db: D1Database) {
+async function updateAppData(db: D1Database, endpoints: string) {
     await setupDB(db);
     const users: User[] = await getUsers(db);
     const userAccess: UserAccess[] = await getAuthTokens(users);
     const sleepData: SleepData[] = await getSleepData(userAccess);
-    await storeSleepData(db, sleepData);
+    const endpointSleepData: SleepData[] = await getEndpointSleepData(endpoints);
+    const combinedSleepData: SleepData[] = [...sleepData, ...endpointSleepData];
+    await storeSleepData(db, combinedSleepData);
     console.log("Done!");
 };
+
+async function getEndpointSleepData(endpoints: string): Promise<SleepData[]> {
+    const sleepData: SleepData[] = []
+
+    const endpointUrls = endpoints.split(',').map(url => url.trim());
+    for (const url of endpointUrls) {
+        try {
+            const response = await fetch(url);
+            const jsonData = await response.json();
+            if (Array.isArray(jsonData)) {
+                sleepData.push(...jsonData);
+            }
+        } catch (error) {
+            console.error(`Failed to fetch data from ${url.split("/")[0]}:`, error);
+        }
+    }
+
+    return sleepData;
+}
 
 async function setupDB(db: D1Database) {
     await db.batch([

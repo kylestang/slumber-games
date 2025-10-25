@@ -38,6 +38,11 @@ variable "slumber_password" {
   type        = string
 }
 
+variable "slumber_endpoints" {
+  description = "Additional endpoints to pull sleep data from"
+  type        = string
+}
+
 provider "cloudflare" {
   api_token = var.cf_api_token
 }
@@ -66,6 +71,11 @@ resource "cloudflare_worker_script" "slumber_games" {
   secret_text_binding {
     name = "SLUMBER_PASSWORD"
     text = var.slumber_password
+  }
+
+  secret_text_binding {
+    name = "SLUMBER_ENDPOINTS"
+    text = var.slumber_endpoints
   }
 }
 
